@@ -2,442 +2,127 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8"/>
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Revisión Legal — Estudio de Título</title>
+  <title>Gestión de Publicaciones</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <style>
-    :root {
-      --corp-dark:      #1e3a5f;
-      --corp-dark-h:    #162d4a;
-      --corp-danger:    #7f1d1d;
-      --corp-danger-h:  #6b1a1a;
-      --corp-success:   #166534;
-      --corp-success-h: #14532d;
-      --corp-neutral:   #e5e7eb;
-      --corp-neutral-h: #d1d5db;
-      --brand:          #1f2937;
-      --brand-light:    #f3f4f6;
-      --text-primary:   #111827;
-      --text-secondary: #6b7280;
-      --text-light:     #9ca3af;
-      --neutral-bg:     #f9fafb;
-      --neutral-mid:    #e5e7eb;
-      --radius:         6px;
-      --shadow:         0 1px 3px rgba(0,0,0,0.08);
-      --transition:     0.15s ease;
-      --accent:         #1e3a5f;
-      --success:        #166534;
-      --success-bg:     #f0fdf4;
-      --warning:        #7f1d1d;
-      --warning-bg:     #fef2f2;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      font-size: 13px;
-      color: var(--text-primary);
-      background: var(--neutral-bg);
-      height: 100vh;
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
-
-    /* ── Header ── */
-    .header { background: #1f2937; color: #fff; padding: 14px 16px; border-bottom: 2px solid var(--corp-dark); position: sticky; top: 0; z-index: 10; }
-    .header-title { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
-    .header-sub { font-size: 11px; color: #9ca3af; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* ── Estado ── */
-    .estado-bar { background: #fff; border-bottom: 1px solid var(--neutral-mid); padding: 10px 16px; }
-    .estado-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); font-weight: 600; margin-bottom: 3px; }
-    .estado-value { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--brand); }
-    .estado-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
-    .estado-dot.verde { background: var(--success); }
-    .estado-dot.rojo  { background: var(--warning); }
-    .estado-dot.gris  { background: var(--text-light); }
-    .estado-dot.azul  { background: var(--accent); }
-
-    /* ── Progreso ── */
-    .progress-section { padding: 12px 16px 0; }
-    .progress-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); font-weight: 600; margin-bottom: 8px; }
-    .steps-track { display: flex; align-items: center; margin-bottom: 4px; }
-    .step-item { flex: 1; display: flex; flex-direction: column; align-items: center; position: relative; }
-    .step-item:not(:last-child)::after { content: ''; position: absolute; top: 10px; left: 50%; width: 100%; height: 2px; background: var(--neutral-mid); z-index: 0; }
-    .step-item.done:not(:last-child)::after { background: var(--accent); }
-    .step-circle { width: 20px; height: 20px; border-radius: 50%; background: var(--neutral-mid); border: 2px solid var(--neutral-mid); z-index: 1; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #fff; transition: var(--transition); }
-    .step-item.done   .step-circle { background: var(--accent); border-color: var(--accent); }
-    .step-item.active .step-circle { background: var(--brand); border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79,142,247,0.2); }
-    .step-name { font-size: 9px; color: var(--text-secondary); margin-top: 4px; text-align: center; line-height: 1.2; }
-    .step-item.active .step-name { color: var(--accent); font-weight: 600; }
-    .step-item.done   .step-name  { color: var(--accent); }
-
-    /* ── Contenido ── */
-    .content { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
-
-    .doc-info { background: #fff; border: 1px solid var(--neutral-mid); border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow); }
-    .doc-info-row { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--neutral-bg); }
-    .doc-info-row:last-child { border-bottom: none; }
-    .doc-info-key { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; }
-    .doc-info-val { font-size: 11px; font-weight: 600; color: var(--text-primary); text-align: right; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    .rol-section { border: 1px solid var(--neutral-mid); border-radius: var(--radius); overflow: hidden; background: #fff; box-shadow: var(--shadow); }
-    .rol-section.hidden { display: none; }
-    .rol-header { padding: 8px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; display: flex; align-items: center; gap: 7px; border-bottom: 1px solid var(--neutral-mid); background: #f9fafb; color: #374151; }
-    .rol-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
-
-    .btn { width: 100%; padding: 8px 14px; border: none; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: var(--transition); display: flex; align-items: center; justify-content: center; gap: 7px; line-height: 1.3; border-radius: 5px; letter-spacing: 0.01em; }
-    .btn:disabled { opacity: 0.38; cursor: not-allowed; }
-    .btn-primary { background: var(--corp-dark); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--corp-dark-h); }
-    .btn-success { background: var(--corp-success); color: #fff; }
-    .btn-success:hover:not(:disabled) { background: var(--corp-success-h); }
-    .btn-warning { background: var(--corp-danger); color: #fff; }
-    .btn-warning:hover:not(:disabled) { background: var(--corp-danger-h); }
-    .btn-neutral { background: var(--corp-neutral); color: #374151; }
-    .btn-neutral:hover:not(:disabled) { background: var(--corp-neutral-h); }
-
-    /* ── Bloque informativo / borrador a revisar ── */
-    .review-note { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius); padding: 10px 12px; font-size: 12px; color: #1e40af; line-height: 1.45; }
-    .review-note strong { font-weight: 700; }
-
-    /* ── Input de comentario ── */
-    .field-label { font-size: 11px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; display: block; }
-    .field-textarea { width: 100%; padding: 8px; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 13px; font-family: inherit; resize: vertical; min-height: 90px; }
-    .field-textarea:focus { outline: none; border-color: var(--corp-dark); box-shadow: 0 0 0 3px rgba(30,58,95,0.1); }
-    .field-error { color: #e53935; font-size: 11px; margin-top: 6px; display: none; }
-    .field-error.show { display: block; }
-
-    /* ── Mensaje final ── */
-    .final-banner { border-radius: var(--radius); padding: 16px; text-align: center; }
-    .final-banner.success { background: var(--success-bg); border: 1px solid #9fd89f; }
-    .final-banner.info    { background: #eff6ff; border: 1px solid #bfdbfe; }
-    .final-banner.danger  { background: var(--warning-bg); border: 1px solid #fecaca; }
-    .final-icon  { font-size: 32px; margin-bottom: 6px; }
-    .final-title { font-size: 14px; font-weight: 700; }
-    .final-sub   { font-size: 11px; margin-top: 6px; line-height: 1.5; }
-    .final-banner.success .final-title { color: var(--success); } .final-banner.success .final-sub { color: #054005; }
-    .final-banner.info    .final-title { color: var(--corp-dark); } .final-banner.info .final-sub { color: #1e40af; }
-    .final-banner.danger  .final-title { color: var(--warning); } .final-banner.danger .final-sub { color: #5c1200; }
-
-    .back-link { background: none; border: none; color: var(--corp-danger); cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 5px; padding: 0; }
-
-    /* ── Selector inferior (Modo Test) ── */
-    .rol-selector { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(248,250,252,0.98); border-top: 1px solid #cbd5e1; padding: 10px 16px; z-index: 9999; backdrop-filter: blur(4px); box-shadow: 0 -4px 12px rgba(0,0,0,0.08); }
-    .rol-selector-label { font-size: 9px; color: #475569; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
-    .rol-selector select { width: 100%; padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; font-weight: 500; font-family: inherit; background: #fff; color: #1e293b; cursor: pointer; }
-
-    /* ── Toast ── */
-    .toast { position: fixed; bottom: 80px; left: 16px; right: 16px; padding: 10px 14px; border-radius: var(--radius); font-size: 12px; font-weight: 500; z-index: 100; display: flex; align-items: flex-start; gap: 8px; box-shadow: var(--shadow); transform: translateY(120px); opacity: 0; transition: transform .25s ease, opacity .25s ease; }
-    .toast.show { transform: translateY(0); opacity: 1; }
-    .toast.success { background: var(--success-bg); color: #054005; border-left: 3px solid var(--success); }
-    .toast.info    { background: var(--brand-light); color: var(--brand); border-left: 3px solid var(--accent); }
-
-    /* ── Modal motivo de rechazo ── */
-    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:300; align-items:center; justify-content:center; }
-    .modal-overlay.show { display:flex; }
-    .modal-box { background:#fff; border-radius:12px; padding:24px; max-width:300px; margin:16px; box-shadow:0 8px 32px rgba(0,0,0,0.2); }
-  </style>
+  <link rel="stylesheet" href="taskpane.css?v=2.0.0"/>
 </head>
 <body>
 
-  <div id="appContainer" style="display:flex; flex-direction:column; min-height:100vh; padding-bottom:90px;">
+  <!-- Filtro de tinta para el sello (borde irregular, como un timbre de goma) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="tinta" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="ruido"/>
+      <feDisplacementMap in="SourceGraphic" in2="ruido" scale="1.6"/>
+    </filter>
+  </svg>
 
-    <!-- barra superior salir -->
-    <div style="padding:10px 16px; border-bottom:1px solid var(--neutral-mid); background:#fff;">
-      <button class="back-link" onclick="irAInicio()"><span>←</span> Reiniciar Demo</button>
+  <!-- Pantallas de estado: cargando, sin acceso, no reconocido, error de sesión -->
+  <section class="pantalla" id="pantalla" aria-live="polite">
+    <div class="pantalla-sello" id="pantallaSello"></div>
+    <h1 class="pantalla-titulo" id="pantallaTitulo">Reconociendo el documento</h1>
+    <p class="pantalla-texto" id="pantallaTexto">Leyendo tu sesión de Microsoft 365 y el archivo abierto.</p>
+    <div class="pantalla-acciones" id="pantallaAcciones"></div>
+    <p class="pantalla-pie" id="pantallaPie"></p>
+  </section>
+
+  <!-- Panel -->
+  <main class="panel" id="panel" hidden>
+
+    <div class="novedades" id="novedades" hidden>
+      <span>Hay novedades en este documento.</span>
+      <button type="button" class="enlace" id="btnNovedades">Actualizar</button>
     </div>
 
-    <div class="header">
-      <div class="header-title">⚖️ Revisión Legal</div>
-      <div class="header-sub" id="docNombre">Estudio de Título — Lote 14, Fundo El Roble</div>
-    </div>
-
-    <div class="estado-bar">
-      <div class="estado-label">Estado actual</div>
-      <div class="estado-value">
-        <div class="estado-dot azul" id="estadoDot"></div>
-        <span id="estadoTexto">Borrador en revisión</span>
-      </div>
-    </div>
-
-    <div class="content" id="content"><!-- render dinámico --></div>
-  </div>
-
-  <!-- Selector inferior (Modo Test, solo perspectiva Abogado) -->
-  <div class="rol-selector">
-    <div class="rol-selector-label">
-      <span style="background:#1e3a5f; color:#fff; padding:1px 5px; border-radius:2px;">MODO TEST</span>
-      Perspectiva del revisor
-    </div>
-    <select disabled title="En modo test solo existe la perspectiva del Abogado">
-      <option>Perspectiva: Abogado</option>
-    </select>
-  </div>
-
-  <!-- Toast -->
-  <div class="toast" id="toast"><span id="toastIcon">ℹ️</span><span id="toastText"></span></div>
-
-  <!-- Modal motivo de rechazo -->
-  <div class="modal-overlay" id="rechazoOverlay">
-    <div class="modal-box">
-      <div style="font-size:14px; font-weight:600; color:#2f3437; margin-bottom:4px;">🚫 Rechazar borrador</div>
-      <div style="font-size:12px; color:#6b6f72; margin-bottom:16px;">El ticket se cerrará. Indica el motivo del rechazo.</div>
-      <label class="field-label">Motivo del rechazo <span style="color:#e53935">*</span></label>
-      <textarea id="rechazoMotivo" rows="3" placeholder="Ej: faltan antecedentes esenciales que impiden continuar..." class="field-textarea" style="min-height:auto;"></textarea>
-      <div class="field-error" id="rechazoError">El motivo es obligatorio.</div>
-      <div style="display:flex; gap:8px; margin-top:16px;">
-        <button onclick="cerrarRechazo()" style="flex:1; padding:8px; border:1px solid #e5e7eb; border-radius:5px; background:#f9fafb; font-size:12px; font-weight:500; cursor:pointer; font-family:inherit; color:#374151;">Cancelar</button>
-        <button onclick="confirmarRechazo()" style="flex:1; padding:8px; border:none; border-radius:5px; background:#7f1d1d; color:#fff; font-size:12px; font-weight:500; cursor:pointer; font-family:inherit;">Cerrar ticket</button>
-      </div>
-    </div>
-  </div>
-
-<script>
-'use strict';
-
-// ══════════════════════════════════════════════════════════════
-// FLUJO DE APROBACIÓN DEL ABOGADO (DEMO, sin backend)
-// ══════════════════════════════════════════════════════════════
-
-// Pantallas posibles del flujo
-const PANTALLAS = {
-  INICIO:              'inicio',
-  ANTECEDENTES_INPUT:  'antecedentes_input',
-  ANTECEDENTES_FIN:    'antecedentes_fin',
-  APROBAR_FIN:         'aprobar_fin',
-  RECHAZADO_FIN:       'rechazado_fin',
-};
-
-// Definición de la barra de progreso (4 hitos)
-const PASOS_FLUJO = [
-  { key: 'Borrador',        label: 'Borrador' },
-  { key: 'Revision_Legal',  label: 'Revisión' },
-  { key: 'Escrituracion',   label: 'Escrituración' },
-  { key: 'Visado',          label: 'Visado' },
-];
-const ORDEN_PASOS = ['Borrador', 'Revision_Legal', 'Escrituracion', 'Visado', 'Cerrado'];
-
-// Estado de la demo
-let state = {
-  pantalla: PANTALLAS.INICIO,
-  pasoActual: 'Revision_Legal',
-  comentario: '',
-  solicitante: 'Carolina Soto (Comercial)',
-};
-
-// ── Mapa de estado visible (badge) ──
-function mapearEstado(paso) {
-  const mapa = {
-    'Borrador':       { texto: 'Borrador en revisión',        clase: 'azul'  },
-    'Revision_Legal': { texto: 'Revisión del Abogado',        clase: 'azul'  },
-    'Escrituracion':  { texto: 'Pasó a Escrituración',        clase: 'verde' },
-    'Visado':         { texto: 'En proceso de visado',        clase: 'verde' },
-    'Cerrado':        { texto: 'Ticket cerrado / rechazado',  clase: 'rojo'  },
-  };
-  return mapa[paso] || { texto: paso, clase: 'gris' };
-}
-
-// ══════════════════════════════════════════════════════════════
-// RENDER
-// ══════════════════════════════════════════════════════════════
-function render() {
-  // Estado badge
-  const est = mapearEstado(state.pasoActual);
-  document.getElementById('estadoTexto').textContent = est.texto;
-  document.getElementById('estadoDot').className = 'estado-dot ' + est.clase;
-
-  // Cuerpo según la pantalla
-  const c = document.getElementById('content');
-  switch (state.pantalla) {
-    case PANTALLAS.INICIO:             c.innerHTML = vistaInicio();            break;
-    case PANTALLAS.ANTECEDENTES_INPUT: c.innerHTML = vistaAntecedentesInput(); break;
-    case PANTALLAS.ANTECEDENTES_FIN:   c.innerHTML = vistaAntecedentesFin();   break;
-    case PANTALLAS.APROBAR_FIN:        c.innerHTML = vistaAprobarFin();        break;
-    case PANTALLAS.RECHAZADO_FIN:      c.innerHTML = vistaRechazadoFin();      break;
-  }
-}
-
-function renderProgreso(pasoActual) {
-  /* progreso del flujo eliminado en la demo */
-}
-
-// Panel de info del documento (reutilizable)
-function infoDoc() {
-  return `
-    <div class="doc-info">
-      <div class="doc-info-row"><span class="doc-info-key">Documento</span><span class="doc-info-val">Estudio de Título</span></div>
-      <div class="doc-info-row"><span class="doc-info-key">Propiedad</span><span class="doc-info-val">Lote 14 — El Roble</span></div>
-      <div class="doc-info-row"><span class="doc-info-key">Solicitante</span><span class="doc-info-val">${state.solicitante}</span></div>
-    </div>`;
-}
-
-// ── PANTALLA 1: INICIO (3 botones) ──
-function vistaInicio() {
-  return `
-    ${infoDoc()}
-    <div class="review-note">
-      Revisa el <strong>borrador del estudio de título</strong> que luego se transformará en escritura.
-      Verifica que todo esté correcto y elige una de las tres acciones.
-    </div>
-    <div class="rol-section">
-      <div class="rol-header"><span>Acciones del Abogado</span></div>
-      <div class="rol-body">
-        <button class="btn btn-primary" onclick="irSolicitarAntecedentes()">
-          <span>Solicitar Nuevos Antecedentes</span>
-        </button>
-        <button class="btn btn-success" onclick="irAprobar()">
-          <span>Aprobar</span>
-        </button>
-        <button class="btn btn-warning" onclick="abrirRechazo()">
-          <span>Rechazar</span>
+    <header class="cabecera">
+      <div class="cabecera-meta">
+        <span class="chip" id="docTipo"></span>
+        <span class="cabecera-codigo" id="docCodigo"></span>
+        <button type="button" class="icono-btn" id="btnActualizar" title="Actualizar" aria-label="Actualizar">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.76-4.24M16 3.5V6.5h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </div>
-    </div>`;
-}
+      <h1 class="doc-titulo" id="docTitulo"></h1>
+      <p class="doc-ticket" id="docTicket"></p>
+    </header>
 
-// ── PANTALLA 2a: INPUT de comentario para antecedentes ──
-function vistaAntecedentesInput() {
-  return `
-    ${infoDoc()}
-    <div class="rol-section">
-      <div class="rol-header"><span>Solicitar Nuevos Antecedentes</span></div>
-      <div class="rol-body">
-        <label class="field-label">Comentario del abogado <span style="color:#e53935">*</span></label>
-        <textarea id="comentarioAntecedentes" class="field-textarea"
-          placeholder="Describe qué documentación o antecedentes faltan para completar el estudio...">${state.comentario || ''}</textarea>
-        <div class="field-error" id="comentarioError">Ingresa un comentario antes de continuar.</div>
-        <button class="btn btn-primary" onclick="enviarAntecedentes()" style="margin-top:4px;">
-          <span>Enviar solicitud</span>
-        </button>
-        <button class="btn btn-neutral" onclick="irAInicio()">
-          <span>Volver</span>
-        </button>
+    <section class="estado" id="estado">
+      <div class="sello" id="sello" aria-hidden="true"></div>
+      <div class="estado-texto">
+        <p class="estado-paso" id="estadoPaso"></p>
+        <p class="estado-turno" id="estadoTurno"></p>
+        <p class="estado-desde" id="estadoDesde"></p>
       </div>
-    </div>`;
-}
+    </section>
 
-// ── PANTALLA 2b: MENSAJE FINAL antecedentes ──
-function vistaAntecedentesFin() {
-  return `
-    <div class="final-banner info">
-      <div class="final-icon">📨</div>
-      <div class="final-title">Antecedentes solicitados</div>
-      <div class="final-sub">Se ha solicitado a la empresa la documentación necesaria para completar el sistema.</div>
-    </div>
-    <div class="doc-info">
-      <div class="doc-info-row"><span class="doc-info-key">Comentario enviado</span></div>
-      <div style="font-size:12px; color:#374151; line-height:1.5; padding-top:4px;">${state.comentario}</div>
-    </div>
-    <button class="btn btn-neutral" onclick="irAInicio()"><span>Volver al inicio</span></button>`;
-}
+    <ol class="etapas" id="etapas" aria-label="Etapas del flujo"></ol>
 
-// ── PANTALLA 3: MENSAJE FINAL aprobación ──
-function vistaAprobarFin() {
-  return `
-    <div class="final-banner success">
-      <div class="final-icon">✅</div>
-      <div class="final-title">Borrador aprobado</div>
-      <div class="final-sub">
-        Se ha creado un archivo que será enviado para ser visado y generar la escrituración.
-        También se ha enviado una notificación al usuario que solicitó la escrituración.
+    <section class="nota" id="nota" hidden></section>
+
+    <section class="acciones" id="acciones" aria-label="Tus acciones"></section>
+
+    <nav class="pestanas" role="tablist" id="pestanas">
+      <button type="button" role="tab" data-tab="revision" aria-selected="true">Revisión</button>
+      <button type="button" role="tab" data-tab="procesos" aria-selected="false">Procesos <span class="cuenta" id="cuentaProcesos"></span></button>
+      <button type="button" role="tab" data-tab="riesgo" aria-selected="false">Riesgo <span class="cuenta" id="cuentaRiesgo"></span></button>
+      <button type="button" role="tab" data-tab="actividad" aria-selected="false">Actividad</button>
+    </nav>
+    <section class="contenido" id="contenido" role="tabpanel"></section>
+
+    <footer class="pie">
+      <div class="yo">
+        <span class="inicial" id="yoInicial"></span>
+        <span class="yo-datos">
+          <span class="yo-nombre" id="yoNombre"></span>
+          <span class="yo-roles" id="yoRoles"></span>
+        </span>
       </div>
+      <details class="detalles">
+        <summary>Datos del archivo</summary>
+        <dl id="detallesArchivo"></dl>
+      </details>
+    </footer>
+
+    <div class="demo" id="demoBarra" hidden>
+      <label for="demoRol">Modo demo: ver como</label>
+      <select id="demoRol">
+        <option value="dueno">Dueño del documento</option>
+        <option value="compliance">Compliance</option>
+        <option value="aprobador">Aprobador</option>
+        <option value="procesos">Equipo de Procesos</option>
+        <option value="riesgo">Equipo de Riesgo</option>
+      </select>
+      <button type="button" class="enlace" id="demoReiniciar">Reiniciar</button>
     </div>
-    <div class="doc-info">
-      <div class="doc-info-row"><span class="doc-info-key">Nuevo estado</span><span class="doc-info-val">Escrituración</span></div>
-      <div class="doc-info-row"><span class="doc-info-key">Notificado a</span><span class="doc-info-val">${state.solicitante}</span></div>
+  </main>
+
+  <!-- Hoja de confirmación: pide el dato de la acción (si corresponde) y la ejecuta -->
+  <div class="velo" id="velo" hidden></div>
+  <form class="hoja" id="hoja" hidden novalidate>
+    <h2 class="hoja-titulo" id="hojaTitulo"></h2>
+    <p class="hoja-texto" id="hojaTexto"></p>
+    <div class="campo" id="hojaFechaCampo" hidden>
+      <label for="hojaFecha" id="hojaFechaEtiqueta">Fecha</label>
+      <input type="date" id="hojaFecha"/>
     </div>
-    <button class="btn btn-neutral" onclick="irAInicio()"><span>Volver al inicio</span></button>`;
-}
-
-// ── PANTALLA 4: MENSAJE FINAL rechazo ──
-function vistaRechazadoFin() {
-  return `
-    <div class="final-banner danger">
-      <div class="final-icon">🚫</div>
-      <div class="final-title">Ticket cerrado</div>
-      <div class="final-sub">El borrador fue rechazado y el ticket se ha cerrado.</div>
+    <div class="campo" id="hojaTextoCampo" hidden>
+      <label for="hojaComentario" id="hojaComentarioEtiqueta">Comentario</label>
+      <textarea id="hojaComentario" rows="3"></textarea>
+      <p class="campo-ayuda" id="hojaAyuda"></p>
     </div>
-    <div class="doc-info">
-      <div class="doc-info-row"><span class="doc-info-key">Motivo del rechazo</span></div>
-      <div style="font-size:12px; color:#374151; line-height:1.5; padding-top:4px;">${state.comentario}</div>
+    <p class="hoja-error" id="hojaError" role="alert"></p>
+    <div class="hoja-botones">
+      <button type="button" class="btn neutro" id="hojaCancelar">Cancelar</button>
+      <button type="submit" class="btn primario" id="hojaConfirmar"></button>
     </div>
-    <button class="btn btn-neutral" onclick="irAInicio()"><span>Volver al inicio</span></button>`;
-}
+  </form>
 
-// ══════════════════════════════════════════════════════════════
-// ACCIONES / NAVEGACIÓN
-// ══════════════════════════════════════════════════════════════
-function irAInicio() {
-  state.pantalla = PANTALLAS.INICIO;
-  state.pasoActual = 'Revision_Legal';
-  state.comentario = '';
-  render();
-}
+  <div class="ocupado" id="ocupado" hidden><span class="punto"></span><span id="ocupadoTexto">Guardando</span></div>
+  <div class="aviso" id="aviso" role="status" hidden></div>
 
-// Botón 1: Solicitar Nuevos Antecedentes
-function irSolicitarAntecedentes() {
-  state.pantalla = PANTALLAS.ANTECEDENTES_INPUT;
-  render();
-}
-function enviarAntecedentes() {
-  const val = document.getElementById('comentarioAntecedentes').value.trim();
-  if (!val) {
-    document.getElementById('comentarioError').classList.add('show');
-    return;
-  }
-  state.comentario = val;
-  state.pantalla = PANTALLAS.ANTECEDENTES_FIN;
-  render();
-  toast('Solicitud de antecedentes enviada.', 'info');
-}
-
-// Botón 2: Aprobar
-function irAprobar() {
-  state.pasoActual = 'Escrituracion';   // avanza el punto del flujo
-  state.pantalla = PANTALLAS.APROBAR_FIN;
-  render();
-  toast('Borrador aprobado. Enviado a escrituración.', 'success');
-}
-
-// Botón 3: Rechazar (con motivo)
-function abrirRechazo() {
-  document.getElementById('rechazoMotivo').value = '';
-  document.getElementById('rechazoError').classList.remove('show');
-  document.getElementById('rechazoOverlay').classList.add('show');
-}
-function cerrarRechazo() {
-  document.getElementById('rechazoOverlay').classList.remove('show');
-}
-function confirmarRechazo() {
-  const val = document.getElementById('rechazoMotivo').value.trim();
-  if (!val) { document.getElementById('rechazoError').classList.add('show'); return; }
-  state.comentario = val;
-  state.pasoActual = 'Cerrado';
-  state.pantalla = PANTALLAS.RECHAZADO_FIN;
-  cerrarRechazo();
-  render();
-  toast('Ticket cerrado.', 'info');
-}
-
-// ── Toast ──
-let _t = null;
-function toast(msg, tipo = 'info') {
-  const el = document.getElementById('toast');
-  document.getElementById('toastIcon').textContent = tipo === 'success' ? '✅' : 'ℹ️';
-  document.getElementById('toastText').textContent = msg;
-  el.className = 'toast ' + tipo + ' show';
-  if (_t) clearTimeout(_t);
-  _t = setTimeout(() => el.classList.remove('show'), 3500);
-}
-
-// ── Init: esperar a que Office esté listo dentro de Word ──
-if (typeof Office !== "undefined" && Office.onReady) {
-  Office.onReady(() => render());
-} else {
-  render();
-}
-</script>
+  <script src="caratula.js?v=2.0.0"></script>
+  <script src="demo.js?v=2.0.0"></script>
+  <script src="taskpane.js?v=2.0.0"></script>
 </body>
 </html>
