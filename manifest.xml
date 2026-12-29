@@ -18,7 +18,6 @@
 
   <AppDomains>
     <AppDomain>https://jolly-smoke-01f754e10.4.azurestaticapps.net</AppDomain>
-    <AppDomain>https://TU-ATCORE.azurewebsites.net</AppDomain>
   </AppDomains>
 
   <Hosts>
@@ -91,10 +90,13 @@
       </bt:LongStrings>
     </Resources>
 
-    <!-- Office SSO: la app de Entra ID que valida ATCore (Compliance:Complemento:AzureAd:ClientId). -->
+    <!-- Office SSO. Reemplaza 00000000-0000-0000-0000-000000000000 (2 veces) por el
+         «Id. de aplicación (cliente)» de la app registrada en Entra ID (Registros de aplicaciones),
+         NO el de la aplicación web estática ni el de la suscripción.
+         Es el mismo valor de Compliance:Complemento:AzureAd:ClientId en ATCore. -->
     <WebApplicationInfo>
-      <Id>CLIENT_ID_DE_LA_APP</Id>
-      <Resource>api://jolly-smoke-01f754e10.4.azurestaticapps.net/CLIENT_ID_DE_LA_APP</Resource>
+      <Id>1049618c-d678-4816-9f9a-a1abe99c75e6</Id>
+      <Resource>api://jolly-smoke-01f754e10.4.azurestaticapps.net/1049618c-d678-4816-9f9a-a1abe99c75e6</Resource>
       <Scopes>
         <Scope>openid</Scope>
         <Scope>profile</Scope>

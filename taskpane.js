@@ -25,6 +25,7 @@ const S = {
   revisando: false,
   accion: null,       // acción abierta en la hoja
   pendiente: null,    // contexto nuevo detectado por la revisión periódica
+  formulario: null,   // formulario extra de la hoja (proceso, ficha o aprobadores)
 };
 
 const $ = (id) => document.getElementById(id);
@@ -261,7 +262,11 @@ function pintar(c, estampar) {
 function pintarNota(c) {
   const d = c.documento, p = c.paso, nota = $('nota');
   let titulo = '', texto = '', tono = 'atencion';
-  if (p.archivos === 'Error') { titulo = 'Falló la generación del PDF'; texto = 'Compliance debe reintentar la publicación en ATCore.'; tono = 'alerta'; }
+  if (p.codigo === 'Anulado' && c.ticket && c.ticket.reemplazo) {
+    titulo = `Se abrió el ticket ${c.ticket.reemplazo.codigo}`;
+    texto = c.ticket.reemplazo.url ? 'Este archivo ya no se usa. Sigue en el documento nuevo:' : 'Este archivo ya no se usa. Te llegará por correo el link del documento con el que sigues.';
+    tono = 'progreso';
+  } else if (p.archivos === 'Error') { titulo = 'Falló la generación del PDF'; texto = 'Compliance debe reintentar la publicación en ATCore.'; tono = 'alerta'; }
   else if (p.observacion && (p.tono === 'atencion' || p.codigo === 'Revision_Compliance' || p.codigo === 'Listo_Publicar')) { titulo = 'Observación de Compliance'; texto = p.observacion; }
   else if (d.motivo && d.solicitud !== 'Publicacion' && !p.terminal) {
     titulo = d.solicitud === 'Prorroga' ? `Prórroga pedida hasta el ${fecha(d.fechaCompromiso, false)}` : `Motivo de la ${d.solicitudTexto.toLowerCase()}`;
@@ -269,7 +274,9 @@ function pintarNota(c) {
   }
   nota.hidden = !titulo;
   nota.dataset.tono = tono;
-  nota.innerHTML = titulo ? `<strong>${esc(titulo)}</strong><p>${esc(texto)}</p>` : '';
+  const enlace = p.codigo === 'Anulado' && c.ticket && c.ticket.reemplazo && c.ticket.reemplazo.url
+    ? ` <a href="${esc(c.ticket.reemplazo.url)}" target="_blank" rel="noopener">Abrir el documento nuevo</a>` : '';
+  nota.innerHTML = titulo ? `<strong>${esc(titulo)}</strong><p>${esc(texto)}${enlace}</p>` : '';
 }
 
 function pintarAcciones(c) {
@@ -301,6 +308,15 @@ function pintarAcciones(c) {
   }
   cont.innerHTML = html;
   enlazarAcciones(cont, c);
+
+  // Sección del ticket (no es un paso del flujo): cerrar si se equivocó de modelo o de documento.
+  const ticket = c.acciones.filter((a) => a.grupo === 'ticket');
+  const caja = $('ticketCaja');
+  caja.hidden = !ticket.length;
+  caja.innerHTML = ticket.length ? `<h2>Ticket ${esc(c.documento.ticket || '')}</h2>
+    <p>¿Elegiste otro modelo o querías actualizar otro documento? Cierra este ticket y, si quieres, abre otro.</p>
+    ${ticket.map((a) => botonAccion(a, true)).join('')}` : '';
+  enlazarAcciones(caja, c);
 }
 
 function pendientesEn(c) {
@@ -420,7 +436,8 @@ function vistaTareas(c, componente) {
 
 function vistaProcesos(c) {
   const ps = c.expediente.procesos;
-  if (!ps.length) return '<p class="vacio">Este documento no está vinculado a un proceso. Si debería estarlo, Compliance lo vincula en la ficha.</p>';
+  if (!ps.length) return c.expediente.aviso ? `<p class="alerta-caja">${esc(c.expediente.aviso)}</p>`
+    : '<p class="vacio">Este documento no está vinculado a un proceso. Si debería estarlo, Compliance lo vincula en la ficha.</p>';
   return ps.map((p) => `<div class="fila">
       <div class="fila-cabeza"><div><div class="fila-nombre">${esc(p.nombre)}</div>
         <div class="fila-sub">${esc([p.codigo, p.gerencia].filter(Boolean).join(', '))}</div></div>
@@ -437,7 +454,7 @@ const ESTADOS_MATRIZ = { Vigente: ['Vigente', 'exito'], EnActualizacion: ['En ac
 
 function vistaRiesgo(c) {
   const ps = c.expediente.procesos;
-  if (!ps.length) return '<p class="vacio">Sin proceso vinculado no hay matriz de riesgo que revisar.</p>';
+  if (!ps.length) return `<p class="vacio">Sin proceso vinculado no hay matriz de riesgo que revisar.</p>${c.expediente.aviso ? `<p class="alerta-caja">${esc(c.expediente.aviso)}</p>` : ''}`;
   return ps.map((p) => {
     const m = p.matriz;
     if (!m) return `<div class="fila"><div class="fila-nombre">${esc(p.nombre)}</div><div class="fila-sub">El proceso no tiene matriz de riesgo registrada.</div></div>`;
@@ -520,6 +537,7 @@ const HECHO = {
   devolver: 'Devuelto al dueño.', cerrarRonda: 'Ronda cerrada.', publicar: 'Documento publicado.', darBaja: 'Documento dado de baja.',
   aprobar: 'Registrado: revisado sin comentarios.', comentar: 'Registrado: revisado con comentarios.', noAplica: 'Registrado: no es de tu competencia.',
   atender: 'Comentarios marcados como atendidos.', conforme: 'Conformidad registrada.', reabrir: 'Observaciones reabiertas.',
+  completarFicha: 'Ficha creada.', cerrarTicket: 'Ticket cerrado.',
   tareaRatificado: 'Tarea ratificada sin cambios.', tareaActualizado: 'Tarea marcada como actualizada.', tareaNoAplica: 'Tarea marcada como no aplica.',
 };
 
@@ -528,8 +546,11 @@ function abrirHoja(a) {
   $('hojaTitulo').textContent = `¿${a.texto}?`;
   $('hojaTexto').textContent = a.confirmar || a.ayuda || '';
   const pide = a.pide;
+  const extra = pide && ['proceso', 'ficha', 'aprobadores', 'cierre'].includes(pide.tipo) ? pide.tipo : null;
   $('hojaFechaCampo').hidden = !(pide && pide.tipo === 'fecha');
-  $('hojaTextoCampo').hidden = !pide;
+  $('hojaTextoCampo').hidden = !pide || extra === 'ficha';
+  $('hojaExtra').innerHTML = '';
+  S.formulario = extra ? FORMULARIOS[extra](pide, $('hojaExtra')) : null;
   $('hojaFecha').value = '';
   $('hojaFecha').min = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   $('hojaComentario').value = '';
@@ -538,6 +559,12 @@ function abrirHoja(a) {
     $('hojaFechaEtiqueta').textContent = pide.etiqueta;
     $('hojaComentarioEtiqueta').textContent = 'Motivo (opcional)';
     $('hojaAyuda').textContent = pide.ayuda || '';
+  } else if (extra === 'cierre') {
+    $('hojaComentarioEtiqueta').textContent = pide.etiqueta;
+    $('hojaAyuda').textContent = pide.ayuda || '';
+  } else if (extra) {
+    $('hojaComentarioEtiqueta').textContent = extra === 'proceso' ? 'Comentario para Compliance (opcional)' : 'Observación (opcional)';
+    $('hojaAyuda').textContent = '';
   } else if (pide) {
     $('hojaComentarioEtiqueta').textContent = pide.etiqueta;
     $('hojaAyuda').textContent = pide.ayuda || '';
@@ -548,13 +575,17 @@ function abrirHoja(a) {
   if (a.estilo === 'peligro') ok.style.cssText = 'background:var(--alerta);color:#fff;border-color:var(--alerta)'; else ok.style.cssText = '';
   $('velo').hidden = false;
   $('hoja').hidden = false;
-  setTimeout(() => (pide ? (pide.tipo === 'fecha' ? $('hojaFecha') : $('hojaComentario')) : ok).focus(), 50);
+  setTimeout(() => {
+    const primero = extra ? $('hojaExtra').querySelector('input, select, button') : pide ? (pide.tipo === 'fecha' ? $('hojaFecha') : $('hojaComentario')) : ok;
+    (primero || ok).focus();
+  }, 50);
 }
 
 function cerrarHoja() {
   $('velo').hidden = true;
   $('hoja').hidden = true;
   S.accion = null;
+  S.formulario = null;
 }
 
 async function confirmarHoja(ev) {
@@ -565,18 +596,24 @@ async function confirmarHoja(ev) {
   const fechaSel = $('hojaFecha').value;
   if (a.pide && a.pide.requerido) {
     if (a.pide.tipo === 'fecha' && !fechaSel) { $('hojaError').textContent = `Falta: ${a.pide.etiqueta.toLowerCase()}.`; return; }
-    if (a.pide.tipo === 'texto' && !texto) { $('hojaError').textContent = `Falta: ${a.pide.etiqueta.toLowerCase()}.`; $('hojaComentario').focus(); return; }
+    if ((a.pide.tipo === 'texto' || a.pide.tipo === 'cierre') && !texto) { $('hojaError').textContent = `Falta: ${a.pide.etiqueta.toLowerCase()}.`; $('hojaComentario').focus(); return; }
+  }
+  let extra = {};
+  if (S.formulario) {
+    const r = S.formulario.leer();
+    if (r.error) { $('hojaError').textContent = r.error; return; }
+    extra = r.datos;
   }
   cerrarHoja();
-  await ejecutar(a, texto, fechaSel);
+  await ejecutar(a, texto, fechaSel, extra);
 }
 
-async function ejecutar(a, texto, fechaSel) {
+async function ejecutar(a, texto, fechaSel, extra = {}) {
   ocupado(a.texto);
   try {
     const ctx = await api('POST', 'v2/accion', {
       clave: S.ctx.documento.clave, accion: a.codigo, texto: texto || null, fecha: fechaSel || null,
-      aprobacionId: a.aprobacionId || null, tareaId: a.tareaId || null,
+      aprobacionId: a.aprobacionId || null, tareaId: a.tareaId || null, ...extra,
     });
     mostrarPanel(ctx, true);
     avisar(HECHO[a.codigo] || 'Listo.');
@@ -600,6 +637,224 @@ async function ejecutar(a, texto, fechaSel) {
 function wordDisponible() {
   return typeof Word !== 'undefined' && typeof Office !== 'undefined' && Office.context && Office.context.document;
 }
+
+// ══════════════════════════════════════════════════════════════
+// Formularios de la hoja: proceso (solicitante), ficha y aprobadores (Compliance)
+// Cada uno pinta sus campos en #hojaExtra y devuelve { leer() → { datos } | { error } }.
+// ══════════════════════════════════════════════════════════════
+
+function opciones(tipo, q = '') {
+  return api('GET', `v2/opciones?clave=${encodeURIComponent(S.ctx.documento.clave)}&tipo=${tipo}&q=${encodeURIComponent(q)}`);
+}
+
+/** Buscador con resultados en lista. alElegir(item) se llama al elegir. */
+function buscador(cont, { etiqueta, placeholder, tipo, minimo = 0, fila, alElegir, extraVacio }) {
+  const id = 'b' + Math.random().toString(36).slice(2, 8);
+  cont.insertAdjacentHTML('beforeend', `<div class="campo buscador"><label for="${id}">${esc(etiqueta)}</label>
+    <input id="${id}" type="search" autocomplete="off" placeholder="${esc(placeholder || 'Escribe para buscar')}"/>
+    <ul class="resultados" role="listbox"></ul></div>`);
+  const input = cont.querySelector('#' + id), lista = input.nextElementSibling;
+  let t = null, ultima = 0;
+  const buscar = async () => {
+    const q = input.value.trim();
+    if (q.length < minimo) { lista.innerHTML = ''; return; }
+    const n = ++ultima;
+    try {
+      const items = await opciones(tipo, q);
+      if (n !== ultima) return;
+      const extra = extraVacio ? extraVacio(q, items) : null;
+      lista.innerHTML = items.map((it, i) => `<li><button type="button" data-i="${i}">${fila(it)}</button></li>`).join('') +
+        (extra ? `<li><button type="button" data-extra="1">${extra.html}</button></li>` : '');
+      lista.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+        alElegir(b.dataset.extra ? extra.item : items[+b.dataset.i]);
+        input.value = ''; lista.innerHTML = '';
+      }));
+    } catch (e) { lista.innerHTML = `<li><button type="button" disabled>${esc(e.message)}</button></li>`; }
+  };
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(buscar, 250); });
+  input.addEventListener('focus', () => { if (!minimo) buscar(); });
+  return input;
+}
+
+/** Proceso elegido (o propuesto) dentro de un contenedor; devuelve { valor() }. */
+function selectorProceso(cont, inicial, { opcional }) {
+  let elegido = inicial && inicial.proceso ? inicial.proceso : null;
+  let propuesto = (inicial && inicial.procesoPropuesto) || '';
+  const caja = document.createElement('div');
+  cont.appendChild(caja);
+  const pintar = () => {
+    caja.innerHTML = '';
+    if (elegido) {
+      caja.innerHTML = `<div class="campo"><label>Proceso</label><div class="elegido"><span>${esc(elegido.nombre)}<small>${esc([elegido.codigo, elegido.gerencia].filter(Boolean).join(', '))}</small></span>
+        <button type="button" class="quitar" aria-label="Cambiar proceso">×</button></div></div>`;
+      caja.querySelector('.quitar').addEventListener('click', () => { elegido = null; pintar(); });
+      return;
+    }
+    buscador(caja, {
+      etiqueta: opcional ? 'Proceso (opcional)' : 'Proceso', tipo: 'procesos', placeholder: 'Nombre o código del proceso',
+      fila: (p) => `${esc(p.nombre)}<small>${esc([p.codigo, p.gerencia].filter(Boolean).join(', '))}</small>`,
+      alElegir: (p) => { elegido = p; propuesto = ''; pintar(); },
+    });
+    caja.insertAdjacentHTML('beforeend', `<label class="check"><input type="checkbox" ${propuesto ? 'checked' : ''}/> No está en la lista</label>
+      <div class="campo" ${propuesto ? '' : 'hidden'}><label>Nombre del proceso</label><input type="text" maxlength="300" value="${esc(propuesto)}"/>
+      <p class="campo-ayuda">Procesos lo creará en ATCore.</p></div>`);
+    const chk = caja.querySelector('.check input'), campo = caja.querySelector('.check + .campo'), txt = campo.querySelector('input');
+    chk.addEventListener('change', () => { campo.hidden = !chk.checked; if (chk.checked) txt.focus(); else txt.value = ''; });
+    txt.addEventListener('input', () => { propuesto = txt.value; });
+  };
+  pintar();
+  return { valor: () => ({ procesoId: elegido ? elegido.id : null, propuesto: elegido ? '' : propuesto.trim() }) };
+}
+
+const FORMULARIOS = {
+  // Quien generó el ticket: cerrarlo y, opcionalmente, abrir otro (otro modelo u otro documento).
+  cierre(pide, cont) {
+    cont.innerHTML = `<div class="opciones-si-no opciones-cierre" role="radiogroup" aria-label="Qué hacer después">
+        <label class="opcion"><input type="radio" name="cierre" value="cerrar" checked/><span>Solo cerrar el ticket<small>No abre otro.</small></span></label>
+        <label class="opcion"><input type="radio" name="cierre" value="nuevo"/><span>Crear un documento nuevo con otro modelo<small>Te llega por correo el borrador del modelo que elijas.</small></span></label>
+        <div class="sub campo" data-de="nuevo" hidden><label for="cModelo">Modelo</label><select id="cModelo"><option value="">Cargando…</option></select></div>
+        <label class="opcion"><input type="radio" name="cierre" value="actualizar"/><span>Actualizar otro documento<small>De los documentos en los que participas. Te llega por correo su copia de trabajo.</small></span></label>
+        <div class="sub" data-de="actualizar" id="cDocumento" hidden></div>
+      </div>`;
+    let documento = null;
+    const sync = () => {
+      const v = cont.querySelector('input[name="cierre"]:checked').value;
+      cont.querySelectorAll('.sub').forEach((el) => { el.hidden = el.dataset.de !== v; });
+    };
+    cont.querySelectorAll('input[name="cierre"]').forEach((r) => r.addEventListener('change', sync));
+    let modelosCargados = false;
+    cont.querySelector('input[value="nuevo"]').addEventListener('change', () => {
+      if (modelosCargados) return;
+      modelosCargados = true;
+      opciones('modelos').then((ms) => {
+        $('cModelo').innerHTML = '<option value="">Elige el modelo</option>' + ms.map((m) => `<option value="${m.id}">${esc(m.nombre)}</option>`).join('');
+      }).catch((e) => { $('hojaError').textContent = e.message; });
+    });
+    const pintarDocumento = () => {
+      const caja = $('cDocumento');
+      caja.innerHTML = '';
+      if (documento) {
+        caja.innerHTML = `<div class="elegido"><span>${esc(documento.titulo)}<small>${esc([documento.codigo, documento.tipo].filter(Boolean).join(', '))}</small></span>
+          <button type="button" class="quitar" aria-label="Cambiar documento">×</button></div>`;
+        caja.querySelector('.quitar').addEventListener('click', (e) => { e.preventDefault(); documento = null; pintarDocumento(); });
+        return;
+      }
+      buscador(caja, {
+        etiqueta: 'Documento', tipo: 'documentos', placeholder: 'Código o título',
+        fila: (d) => `${esc(d.titulo)}<small>${esc([d.codigo, d.tipo].filter(Boolean).join(', '))}</small>`,
+        alElegir: (d) => { documento = d; pintarDocumento(); },
+      });
+    };
+    pintarDocumento();
+    return {
+      leer() {
+        const v = cont.querySelector('input[name="cierre"]:checked').value;
+        if (v === 'nuevo' && !+$('cModelo').value) return { error: 'Elige el modelo del documento nuevo.' };
+        if (v === 'actualizar' && !documento) return { error: 'Elige el documento que quieres actualizar.' };
+        return { datos: { cierre: { opcion: v, tipoId: v === 'nuevo' ? +$('cModelo').value : null, normativaId: v === 'actualizar' ? documento.id : null } } };
+      },
+    };
+  },
+
+  // Solicitante, documento nuevo: ¿describe un proceso? ¿cuál?
+  proceso(pide, cont) {
+    const d = pide.datos || {};
+    cont.innerHTML = `<p class="campo-ayuda" style="margin:0 0 8px">${esc(pide.ayuda || '')}</p>
+      <div class="opciones-si-no" role="radiogroup" aria-label="${esc(pide.etiqueta)}">
+        <label class="opcion"><input type="radio" name="tieneProceso" value="si" ${d.tieneProceso === true ? 'checked' : ''}/>
+          <span>Sí, describe un proceso<small>Lo revisan también Procesos y Riesgo.</small></span></label>
+        <label class="opcion"><input type="radio" name="tieneProceso" value="no" ${d.tieneProceso === false ? 'checked' : ''}/>
+          <span>No<small>Flujo de aprobación común: dueño, aprobadores y Compliance.</small></span></label>
+      </div><div class="grupo-campos" hidden></div>`;
+    const grupo = cont.querySelector('.grupo-campos');
+    const sel = selectorProceso(grupo, d, { opcional: false });
+    const radios = cont.querySelectorAll('input[name="tieneProceso"]');
+    const sync = () => { grupo.hidden = (cont.querySelector('input[name="tieneProceso"]:checked') || {}).value !== 'si'; };
+    radios.forEach((r) => r.addEventListener('change', sync));
+    sync();
+    return {
+      leer() {
+        const v = (cont.querySelector('input[name="tieneProceso"]:checked') || {}).value;
+        if (!v) return { error: 'Indica si el documento describe un proceso.' };
+        if (v === 'no') return { datos: { proceso: { tieneProceso: false, procesoId: null, propuesto: null } } };
+        const p = sel.valor();
+        if (!p.procesoId && !p.propuesto) return { error: 'Elige el proceso de la lista o, si no está, escribe su nombre.' };
+        return { datos: { proceso: { tieneProceso: true, procesoId: p.procesoId, propuesto: p.propuesto || null } } };
+      },
+    };
+  },
+
+  // Compliance: ficha del documento nuevo.
+  ficha(pide, cont) {
+    const d = pide.datos || {};
+    cont.innerHTML = `<p class="campo-ayuda" style="margin:0 0 10px">${esc(pide.ayuda || '')}</p>
+      <div class="campo"><label for="fTitulo">Título</label><input id="fTitulo" type="text" maxlength="400" value="${esc(d.titulo || '')}"/></div>
+      <div class="campo"><label for="fTipo">Tipo de documento</label><select id="fTipo"><option value="">Cargando…</option></select></div>
+      <div class="campo"><label for="fRepo">Repositorio de publicación</label><select id="fRepo"><option value="">Cargando…</option></select></div>
+      <div class="campo"><label for="fGerencia">Gerencia dueña (opcional)</label><select id="fGerencia"><option value="">Cargando…</option></select></div>
+      <div id="fProceso"></div>
+      <div class="campo"><label for="fDueno">Dueño</label><input id="fDueno" type="text" maxlength="200" value="${esc(d.dueno || '')}"/></div>
+      <div class="campo"><label for="fCorreo">Correo del dueño</label><input id="fCorreo" type="email" maxlength="200" value="${esc(d.correoDueno || '')}"/></div>`;
+    if (d.tieneProceso === false) $('fProceso').insertAdjacentHTML('beforeend', '<p class="campo-ayuda" style="margin:0 0 8px">El solicitante indicó que no describe un proceso.</p>');
+    const sel = selectorProceso($('fProceso'), d, { opcional: true });
+    const llenar = (id, items, actual, texto, vacio) => {
+      $(id).innerHTML = `<option value="">${esc(vacio)}</option>` + items.map((x) =>
+        `<option value="${x.id}" ${String(x.id) === String(actual || '') ? 'selected' : ''}>${esc(texto(x))}</option>`).join('');
+    };
+    opciones('ficha').then((o) => {
+      llenar('fTipo', o.tipos, d.tipoId, (x) => x.nombre, 'Elige el tipo');
+      llenar('fRepo', o.repositorios, null, (x) => x.nombre + (x.confidencial ? ' (confidencial)' : ''), 'Elige el repositorio');
+      llenar('fGerencia', o.gerencias, null, (x) => '\u2003'.repeat(Math.max(0, x.nivel - 1)) + x.nombre, 'Sin gerencia');
+    }).catch((e) => { $('hojaError').textContent = e.message; });
+    return {
+      leer() {
+        const titulo = $('fTitulo').value.trim(), tipoId = +$('fTipo').value || null, repositorioId = +$('fRepo').value || null;
+        if (!titulo) return { error: 'Falta el título.' };
+        if (!tipoId) return { error: 'Falta el tipo de documento.' };
+        if (!repositorioId) return { error: 'Falta el repositorio de publicación.' };
+        const correo = $('fCorreo').value.trim();
+        if (correo && !correo.includes('@')) return { error: 'El correo del dueño no es válido.' };
+        const p = sel.valor();
+        return { datos: { ficha: { titulo, tipoId, repositorioId, gerenciaId: +$('fGerencia').value || null, procesoId: p.procesoId,
+          dueno: $('fDueno').value.trim() || null, correoDueno: correo || null } } };
+      },
+    };
+  },
+
+  // Compliance: aprobadores y revisores de la ronda.
+  aprobadores(pide, cont) {
+    const lista = (pide.datos || []).map((x) => ({ correo: x.correo, nombre: x.nombre, cargo: x.cargo, rol: x.rol || 'aprobador' }));
+    cont.innerHTML = `<p class="campo-ayuda" style="margin:0 0 8px">${esc(pide.ayuda || '')}</p><ul class="personas"></ul><div class="buscar"></div>`;
+    const ul = cont.querySelector('.personas');
+    const pintar = () => {
+      ul.innerHTML = lista.length ? lista.map((x, i) => `<li><span>${esc(x.nombre || x.correo)}<small>${esc([x.cargo, x.correo].filter(Boolean).join(', '))}</small></span>
+        <select data-i="${i}" aria-label="Rol de ${esc(x.nombre || x.correo)}"><option value="aprobador" ${x.rol === 'aprobador' ? 'selected' : ''}>Aprueba</option>
+        <option value="revisor" ${x.rol === 'revisor' ? 'selected' : ''}>Revisa</option></select>
+        <button type="button" class="quitar" data-i="${i}" aria-label="Quitar a ${esc(x.nombre || x.correo)}">×</button></li>`).join('')
+        : '<li><span class="fila-sub">Aún no hay aprobadores. Búscalos por nombre o correo.</span></li>';
+      ul.querySelectorAll('select').forEach((s2) => s2.addEventListener('change', () => { lista[+s2.dataset.i].rol = s2.value; }));
+      ul.querySelectorAll('.quitar').forEach((b) => b.addEventListener('click', () => { lista.splice(+b.dataset.i, 1); pintar(); }));
+    };
+    pintar();
+    const agregar = (p) => {
+      if (!lista.some((x) => x.correo.toLowerCase() === p.correo.toLowerCase())) lista.push({ correo: p.correo, nombre: p.nombre, cargo: p.cargo, rol: 'aprobador' });
+      pintar();
+    };
+    buscador(cont.querySelector('.buscar'), {
+      etiqueta: 'Agregar persona', tipo: 'personas', minimo: 2, placeholder: 'Nombre o correo',
+      fila: (p) => `${esc(p.nombre)}<small>${esc([p.cargo, p.unidad, p.correo].filter(Boolean).join(', '))}</small>`,
+      alElegir: agregar,
+      extraVacio: (q, items) => (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q) && !items.some((x) => x.correo.toLowerCase() === q.toLowerCase())
+        ? { html: `Agregar ${esc(q)}<small>Correo escrito a mano</small>`, item: { correo: q, nombre: null, cargo: null } } : null),
+    });
+    return {
+      leer() {
+        if (!lista.some((x) => x.rol === 'aprobador')) return { error: 'Agrega al menos una persona que apruebe.' };
+        return { datos: { aprobadores: lista } };
+      },
+    };
+  },
+};
 
 // ══════════════════════════════════════════════════════════════
 // Novedades: revisa cada minuto (con el panel visible) y al volver al panel
@@ -663,6 +918,7 @@ function iniciarDemo() {
   const q = new URLSearchParams(location.search);
   if (q.get('rol')) Demo.rol = q.get('rol');
   if (q.get('tab')) S.tab = q.get('tab');
+  if (q.get('escenario')) { Demo.reiniciar(q.get('escenario')); $('demoEscenario').value = q.get('escenario'); }
   document.body.classList.add('con-demo');
   $('demoBarra').hidden = false;
   $('demoRol').value = Demo.rol;
@@ -679,5 +935,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btnActualizar').addEventListener('click', refrescar);
   $('btnNovedades').addEventListener('click', refrescar);
   $('demoRol').addEventListener('change', (e) => { Demo.rol = e.target.value; mostrarPanel(Demo.contexto()); });
-  $('demoReiniciar').addEventListener('click', () => { Demo.reiniciar(); mostrarPanel(Demo.contexto(), true); });
+  $('demoReiniciar').addEventListener('click', () => { Demo.reiniciar($('demoEscenario').value); mostrarPanel(Demo.contexto(), true); });
+  $('demoEscenario').addEventListener('change', (e) => { Demo.reiniciar(e.target.value); mostrarPanel(Demo.contexto(), true); });
 });

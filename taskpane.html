@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Gestión de Publicaciones</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="taskpane.css?v=2.0.0"/>
+  <link rel="stylesheet" href="taskpane.css?v=2.2.0"/>
 </head>
 <body>
 
@@ -62,6 +62,8 @@
 
     <section class="acciones" id="acciones" aria-label="Tus acciones"></section>
 
+    <section class="ticket-caja" id="ticketCaja" hidden></section>
+
     <nav class="pestanas" role="tablist" id="pestanas">
       <button type="button" role="tab" data-tab="revision" aria-selected="true">Revisión</button>
       <button type="button" role="tab" data-tab="procesos" aria-selected="false">Procesos <span class="cuenta" id="cuentaProcesos"></span></button>
@@ -93,6 +95,10 @@
         <option value="procesos">Equipo de Procesos</option>
         <option value="riesgo">Equipo de Riesgo</option>
       </select>
+      <select id="demoEscenario" aria-label="Escenario del demo">
+        <option value="actualizacion">Actualización</option>
+        <option value="nuevo">Documento nuevo</option>
+      </select>
       <button type="button" class="enlace" id="demoReiniciar">Reiniciar</button>
     </div>
   </main>
@@ -106,6 +112,7 @@
       <label for="hojaFecha" id="hojaFechaEtiqueta">Fecha</label>
       <input type="date" id="hojaFecha"/>
     </div>
+    <div id="hojaExtra"></div>
     <div class="campo" id="hojaTextoCampo" hidden>
       <label for="hojaComentario" id="hojaComentarioEtiqueta">Comentario</label>
       <textarea id="hojaComentario" rows="3"></textarea>
@@ -121,8 +128,8 @@
   <div class="ocupado" id="ocupado" hidden><span class="punto"></span><span id="ocupadoTexto">Guardando</span></div>
   <div class="aviso" id="aviso" role="status" hidden></div>
 
-  <script src="caratula.js?v=2.0.0"></script>
-  <script src="demo.js?v=2.0.0"></script>
-  <script src="taskpane.js?v=2.0.0"></script>
+  <script src="caratula.js?v=2.2.0"></script>
+  <script src="demo.js?v=2.2.0"></script>
+  <script src="taskpane.js?v=2.2.0"></script>
 </body>
 </html>
