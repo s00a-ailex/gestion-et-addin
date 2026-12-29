@@ -11,7 +11,7 @@
 
 const CONFIG = {
   // Dominio de ATCore (la API vive en la plataforma). Reemplázalo por el tuyo.
-  API_BASE: 'https://atcazfunc.azurewebsites.net/api',
+  API_BASE: 'https://ailextechreport01.azurewebsites.net/api/compliance/complemento',
   // Cada cuánto se revisa si hubo cambios (solo con el panel visible).
   REVISAR_MS: 60000,
 };
