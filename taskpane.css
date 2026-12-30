@@ -326,3 +326,8 @@ a { color: var(--progreso); text-underline-offset: 2px; }
 .ticket-caja p { margin: 0 0 10px; color: var(--tinta-2); font-size: 12px; }
 .ticket-caja .btn { width: auto; }
 .opciones-cierre .sub { margin: -2px 0 4px 26px; }
+
+/* Nombre final con que se publicará el documento (el archivo abierto es un borrador temporal). */
+.doc-nombre { margin: 4px 0 0; font-size: 12px; color: var(--tinta-2); line-height: 1.4; overflow-wrap: anywhere; }
+.doc-nombre strong { color: var(--tinta); font-weight: 600; }
+.doc-nombre .sugerido { font-style: italic; }

@@ -44,7 +44,7 @@ const Demo = (() => {
   function reiniciar(escenario = 'actualizacion') {
     if (escenario === 'nuevo') {
       st = {
-        nuevo: true, paso: 'Borrador_Usuario', tipo: 'Publicacion', desde: hace(90), ronda: 0, observacion: null, motivo: null, fechaCompromiso: null,
+        nuevo: true, actualizacion: false, nombreFinal: null, paso: 'Borrador_Usuario', tipo: 'Publicacion', desde: hace(90), ronda: 0, observacion: null, motivo: null, fechaCompromiso: null,
         plazo: null, version: null, id: 102, titulo: 'Atención de reclamos en canal digital', codigo: null, tieneProceso: null, procesoId: null, procesoPropuesto: null,
         aprobaciones: [], tareas: [],
         actividad: [{ fecha: hace(90), usuario: 'Sistema', origen: 'Sistema', mensaje: 'Copia de trabajo creada desde la plantilla del tipo Procedimiento (ticket CMP-0331).' }],
@@ -52,7 +52,7 @@ const Demo = (() => {
       return;
     }
     st = {
-      nuevo: false, titulo: 'Apertura de cuenta corriente digital', codigo: 'PRO-0142', tieneProceso: true, procesoId: 7, procesoPropuesto: null,
+      nuevo: false, actualizacion: true, nombreFinal: 'PRO-0142 Apertura de cuenta corriente digital', titulo: 'Apertura de cuenta corriente digital', codigo: 'PRO-0142', tieneProceso: true, procesoId: 7, procesoPropuesto: null,
       paso: 'Revision_Aprobadores', tipo: 'Publicacion', desde: hace(26 * 60), ronda: 1, observacion: null, motivo: null, fechaCompromiso: null,
       plazo: new Date(Date.now() + 2 * 86400000).toISOString(), version: 3, id: 101,
       aprobaciones: [
@@ -119,6 +119,9 @@ const Demo = (() => {
   }
   const pide = (tipo, etiqueta, requerido, ayuda) => ({ tipo, etiqueta, requerido, ayuda: ayuda || null });
 
+  const sugerido = () => (st.codigo ? `${st.codigo} ${st.titulo}` : st.titulo);
+  const nombreDatos = () => ({ valor: st.nombreFinal, sugerido: sugerido(), esActualizacion: st.actualizacion });
+
   function acciones() {
     const l = [], p = st.paso, r = api.rol;
     if (['Publicado', 'Dado_De_Baja', 'Anulado'].includes(p)) return l;
@@ -130,7 +133,7 @@ const Demo = (() => {
     if ((dueno || comp) && EDICION.includes(p)) {
       const pp = st.nuevo
         ? Object.assign(pide('proceso', '¿El documento describe un proceso?', true, 'Si describe un proceso, además lo revisan Procesos (diagrama) y Riesgo (matriz). Si no, sigue el flujo de aprobación común.'),
-          { datos: { tieneProceso: st.tieneProceso, proceso: PROCESOS.find((x) => x.id === st.procesoId) || null, procesoPropuesto: st.procesoPropuesto } })
+          { datos: { tieneProceso: st.tieneProceso, proceso: PROCESOS.find((x) => x.id === st.procesoId) || null, procesoPropuesto: st.procesoPropuesto, nombreFinal: nombreDatos() } })
         : pide('texto', 'Comentario para Compliance', false);
       l.push(acc('solicitar', p === 'Borrador_Usuario' ? 'Solicitar publicación' : 'Reenviar a Compliance', 'primario', 'principal',
         'El documento pasa a revisión de Compliance. Mientras tanto no lo edites.', pp));
@@ -138,12 +141,15 @@ const Demo = (() => {
       if (!st.nuevo) l.push(acc('prorroga', 'Solicitar prórroga', 'neutro', 'secundaria', null, pide('fecha', 'Fecha comprometida', true, 'Hasta cuándo necesitas para actualizarlo.')));
       if (!st.nuevo) l.push(acc('solicitarBaja', 'Solicitar baja', 'peligro', 'secundaria', null, pide('texto', 'Motivo de la baja', true)));
     }
+    if (!st.actualizacion && st.tipo === 'Publicacion' && ((dueno && EDICION.includes(p)) || comp))
+      l.push(acc('nombreFinal', 'Cambiar el nombre final', 'neutro', 'secundaria', null,
+        Object.assign(pide('nombre', 'Nombre final del documento', true, 'Con este nombre se guardan el Word maestro y el PDF al publicar. Este archivo es un borrador temporal.'), { datos: nombreDatos() })));
     if (comp) {
       if (st.nuevo) l.push(acc('completarFicha', 'Completar la ficha', 'primario', ['Solicitud_Publicacion', 'Revision_Compliance'].includes(p) ? 'principal' : 'secundaria',
         'Se crea la ficha del documento en ATCore (código, tipo, repositorio y gerencia). Si tiene proceso, se abre el ciclo de Procesos y Riesgo.',
         Object.assign(pide('ficha', 'Ficha del documento', true, 'Si te falta un dato, consúltalo con el solicitante antes de crearla.'), {
           datos: { titulo: st.titulo, tipoId: 2, proceso: PROCESOS.find((x) => x.id === st.procesoId) || null, procesoPropuesto: st.procesoPropuesto,
-            tieneProceso: st.tieneProceso, dueno: 'Daniela Rojas', correoDueno: PERSONAS.dueno.correo } })));
+            tieneProceso: st.tieneProceso, dueno: 'Daniela Rojas', correoDueno: PERSONAS.dueno.correo, nombreFinal: nombreDatos() } })));
       if (p === 'Solicitud_Publicacion') l.push(acc('tomar', 'Tomar la revisión', 'neutro', 'principal', null, null, { ayuda: 'Marca que Compliance está revisando.' }));
       if (['Solicitud_Publicacion', 'Revision_Compliance'].includes(p)) {
         l.push(acc('formalizar', st.tipo === 'Prorroga' ? 'Aceptar prórroga' : 'Enviar a aprobadores', 'exito', 'principal',
@@ -206,7 +212,11 @@ const Demo = (() => {
     const t = st.tareas.find((x) => x.id === b.tareaId);
     const m = mia();
     switch (b.accion) {
+      case 'nombreFinal':
+        if (b.nombreFinal && b.nombreFinal !== st.nombreFinal) { evento(`Nombre final del documento: «${b.nombreFinal}».`); st.nombreFinal = b.nombreFinal; }
+        break;
       case 'solicitar':
+        if (!st.actualizacion && b.nombreFinal && b.nombreFinal !== st.nombreFinal) { st.nombreFinal = b.nombreFinal; evento(`Nombre final del documento: «${b.nombreFinal}».`); }
         if (st.nuevo && b.proceso) {
           st.tieneProceso = b.proceso.tieneProceso; st.procesoId = b.proceso.procesoId; st.procesoPropuesto = b.proceso.propuesto;
           evento(!st.tieneProceso ? 'Declara que el documento no describe un proceso (flujo de aprobación común).'
@@ -217,6 +227,7 @@ const Demo = (() => {
       case 'completarFicha': {
         const f = b.ficha;
         st.nuevo = false; st.codigo = 'PRO-0151'; st.titulo = f.titulo;
+        if (f.nombreFinal) st.nombreFinal = f.nombreFinal;
         if (f.procesoId) { st.procesoId = f.procesoId; st.tieneProceso = true; st.procesoPropuesto = null; }
         let m = `Ficha creada: ${st.codigo} «${st.titulo}» (Procedimiento).`;
         if (st.procesoId) {
@@ -306,6 +317,7 @@ const Demo = (() => {
         clave: 'R' + st.id, revisionId: st.id, titulo: st.titulo, codigo: st.codigo, tipoDocumento: 'Procedimiento',
         version: st.version, nuevo: st.nuevo, gerencia: 'Gerencia Comercial', solicitud: st.tipo, solicitudTexto: TIPO[st.tipo], motivo: st.motivo,
         fechaCompromiso: st.fechaCompromiso, ticket: 'CMP-0318',
+        nombreFinal: { valor: st.nombreFinal, sugerido: sugerido(), efectivo: st.nombreFinal || sugerido(), esActualizacion: st.actualizacion },
         enlaces: { revision: atcore('/compliance/publicaciones/101'), ficha: atcore('/compliance/normativa/42'), ticket: atcore('/compliance/tickets/318'), pdf: null, maestro: null },
         sharePoint: { uniqueId: '6f1c2a9e-4b7d-4e21-9c3a-8d55e0b1f2a4', documentoItemId: '01ABCDEF5XDEMO7Q', documentoNombre: 'Procedimiento - Apertura de cuenta corriente digital - CMP-0318.docx' },
       },

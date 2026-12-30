@@ -237,6 +237,14 @@ function pintar(c, estampar) {
   const enlaceAtcore = d.enlaces.ticket || d.enlaces.revision;
   $('docTicket').innerHTML = [d.ticket ? `Ticket ${esc(d.ticket)}` : '',
     enlaceAtcore ? `<a href="${esc(enlaceAtcore)}" target="_blank" rel="noopener">Abrir en ATCore</a>` : ''].filter(Boolean).join(' ');
+  // Nombre final: este archivo es un borrador temporal; el maestro y el PDF quedan con este nombre.
+  const nf = d.nombreFinal;
+  $('docNombre').hidden = !nf || p.terminal;
+  if (nf) {
+    $('docNombre').innerHTML = nf.esActualizacion
+      ? `Se publica sobre el maestro <strong>${esc(nf.efectivo)}</strong>`
+      : `Se publicará como <strong>${esc(nf.efectivo)}</strong>${nf.valor ? '' : ' <span class="sugerido">(sugerido)</span>'}`;
+  }
 
   // Estado y sello
   const est = $('estado');
@@ -537,7 +545,7 @@ const HECHO = {
   devolver: 'Devuelto al dueño.', cerrarRonda: 'Ronda cerrada.', publicar: 'Documento publicado.', darBaja: 'Documento dado de baja.',
   aprobar: 'Registrado: revisado sin comentarios.', comentar: 'Registrado: revisado con comentarios.', noAplica: 'Registrado: no es de tu competencia.',
   atender: 'Comentarios marcados como atendidos.', conforme: 'Conformidad registrada.', reabrir: 'Observaciones reabiertas.',
-  completarFicha: 'Ficha creada.', cerrarTicket: 'Ticket cerrado.',
+  completarFicha: 'Ficha creada.', cerrarTicket: 'Ticket cerrado.', nombreFinal: 'Nombre final guardado.',
   tareaRatificado: 'Tarea ratificada sin cambios.', tareaActualizado: 'Tarea marcada como actualizada.', tareaNoAplica: 'Tarea marcada como no aplica.',
 };
 
@@ -546,9 +554,9 @@ function abrirHoja(a) {
   $('hojaTitulo').textContent = `¿${a.texto}?`;
   $('hojaTexto').textContent = a.confirmar || a.ayuda || '';
   const pide = a.pide;
-  const extra = pide && ['proceso', 'ficha', 'aprobadores', 'cierre'].includes(pide.tipo) ? pide.tipo : null;
+  const extra = pide && ['proceso', 'ficha', 'aprobadores', 'cierre', 'nombre'].includes(pide.tipo) ? pide.tipo : null;
   $('hojaFechaCampo').hidden = !(pide && pide.tipo === 'fecha');
-  $('hojaTextoCampo').hidden = !pide || extra === 'ficha';
+  $('hojaTextoCampo').hidden = !pide || extra === 'ficha' || extra === 'nombre';
   $('hojaExtra').innerHTML = '';
   S.formulario = extra ? FORMULARIOS[extra](pide, $('hojaExtra')) : null;
   $('hojaFecha').value = '';
@@ -706,7 +714,37 @@ function selectorProceso(cont, inicial, { opcional }) {
   return { valor: () => ({ procesoId: elegido ? elegido.id : null, propuesto: elegido ? '' : propuesto.trim() }) };
 }
 
+/** Campo del nombre final (documento nuevo). Precarga el fijado o la sugerencia. */
+function campoNombre(cont, datos, { requerido, ayuda }) {
+  const d = datos || {};
+  const id = 'nf' + Math.random().toString(36).slice(2, 7);
+  cont.insertAdjacentHTML('beforeend', `<div class="campo"><label for="${id}">Nombre final del documento${requerido ? '' : ' (opcional)'}</label>
+    <input id="${id}" type="text" maxlength="200" value="${esc(d.valor || (requerido ? d.sugerido || '' : ''))}" placeholder="${esc(d.sugerido || '')}"/>
+    <p class="campo-ayuda">${esc(ayuda)}</p></div>`);
+  const input = cont.querySelector('#' + id);
+  return {
+    valor() {
+      const v = input.value.replace(/\s+/g, ' ').trim().replace(/\.(docx?|docm|pdf)$/i, '').trim();
+      if (!v) return requerido ? { error: 'Indica el nombre final del documento.' } : { valor: null };
+      if (/["*:<>?/\\|#%]/.test(v)) return { error: 'El nombre final no puede llevar estos caracteres: " * : < > ? / \\ | # %' };
+      return { valor: v };
+    },
+  };
+}
+
 const FORMULARIOS = {
+  // Dueño o Compliance: nombre final del documento nuevo.
+  nombre(pide, cont) {
+    cont.innerHTML = `<p class="campo-ayuda" style="margin:0 0 8px">${esc(pide.ayuda || '')}</p>`;
+    const campo = campoNombre(cont, pide.datos, { requerido: true, ayuda: 'Sin extensión: se usa para el .docx y el .pdf.' });
+    return {
+      leer() {
+        const r = campo.valor();
+        return r.error ? { error: r.error } : { datos: { nombreFinal: r.valor } };
+      },
+    };
+  },
+
   // Quien generó el ticket: cerrarlo y, opcionalmente, abrir otro (otro modelo u otro documento).
   cierre(pide, cont) {
     cont.innerHTML = `<div class="opciones-si-no opciones-cierre" role="radiogroup" aria-label="Qué hacer después">
@@ -765,9 +803,13 @@ const FORMULARIOS = {
           <span>Sí, describe un proceso<small>Lo revisan también Procesos y Riesgo.</small></span></label>
         <label class="opcion"><input type="radio" name="tieneProceso" value="no" ${d.tieneProceso === false ? 'checked' : ''}/>
           <span>No<small>Flujo de aprobación común: dueño, aprobadores y Compliance.</small></span></label>
-      </div><div class="grupo-campos" hidden></div>`;
+      </div><div class="grupo-campos" hidden></div><div class="nombre-final"></div>`;
     const grupo = cont.querySelector('.grupo-campos');
     const sel = selectorProceso(grupo, d, { opcional: false });
+    // Documento nuevo: el dueño confirma con qué nombre quedarán el maestro y el PDF (Compliance lo puede ajustar).
+    const nombre = d.nombreFinal && !d.nombreFinal.esActualizacion
+      ? campoNombre(cont.querySelector('.nombre-final'), d.nombreFinal, { requerido: true, ayuda: 'Este archivo es un borrador temporal. Al publicarse, el Word maestro y el PDF quedan con este nombre. Compliance lo puede ajustar.' })
+      : null;
     const radios = cont.querySelectorAll('input[name="tieneProceso"]');
     const sync = () => { grupo.hidden = (cont.querySelector('input[name="tieneProceso"]:checked') || {}).value !== 'si'; };
     radios.forEach((r) => r.addEventListener('change', sync));
@@ -776,10 +818,12 @@ const FORMULARIOS = {
       leer() {
         const v = (cont.querySelector('input[name="tieneProceso"]:checked') || {}).value;
         if (!v) return { error: 'Indica si el documento describe un proceso.' };
-        if (v === 'no') return { datos: { proceso: { tieneProceso: false, procesoId: null, propuesto: null } } };
+        const n = nombre ? nombre.valor() : { valor: null };
+        if (n.error) return { error: n.error };
+        if (v === 'no') return { datos: { proceso: { tieneProceso: false, procesoId: null, propuesto: null }, nombreFinal: n.valor } };
         const p = sel.valor();
         if (!p.procesoId && !p.propuesto) return { error: 'Elige el proceso de la lista o, si no está, escribe su nombre.' };
-        return { datos: { proceso: { tieneProceso: true, procesoId: p.procesoId, propuesto: p.propuesto || null } } };
+        return { datos: { proceso: { tieneProceso: true, procesoId: p.procesoId, propuesto: p.propuesto || null }, nombreFinal: n.valor } };
       },
     };
   },
@@ -794,7 +838,10 @@ const FORMULARIOS = {
       <div class="campo"><label for="fGerencia">Gerencia dueña (opcional)</label><select id="fGerencia"><option value="">Cargando…</option></select></div>
       <div id="fProceso"></div>
       <div class="campo"><label for="fDueno">Dueño</label><input id="fDueno" type="text" maxlength="200" value="${esc(d.dueno || '')}"/></div>
-      <div class="campo"><label for="fCorreo">Correo del dueño</label><input id="fCorreo" type="email" maxlength="200" value="${esc(d.correoDueno || '')}"/></div>`;
+      <div class="campo"><label for="fCorreo">Correo del dueño</label><input id="fCorreo" type="email" maxlength="200" value="${esc(d.correoDueno || '')}"/></div>
+      <div id="fNombre"></div>`;
+    const nombreFicha = campoNombre($('fNombre'), d.nombreFinal, { requerido: false,
+      ayuda: 'Con este nombre quedan el Word maestro y el PDF. Vacío: «Código Título» (el código se asigna al crear la ficha).' });
     if (d.tieneProceso === false) $('fProceso').insertAdjacentHTML('beforeend', '<p class="campo-ayuda" style="margin:0 0 8px">El solicitante indicó que no describe un proceso.</p>');
     const sel = selectorProceso($('fProceso'), d, { opcional: true });
     const llenar = (id, items, actual, texto, vacio) => {
@@ -815,8 +862,10 @@ const FORMULARIOS = {
         const correo = $('fCorreo').value.trim();
         if (correo && !correo.includes('@')) return { error: 'El correo del dueño no es válido.' };
         const p = sel.valor();
+        const nf = nombreFicha.valor();
+        if (nf.error) return { error: nf.error };
         return { datos: { ficha: { titulo, tipoId, repositorioId, gerenciaId: +$('fGerencia').value || null, procesoId: p.procesoId,
-          dueno: $('fDueno').value.trim() || null, correoDueno: correo || null } } };
+          dueno: $('fDueno').value.trim() || null, correoDueno: correo || null, nombreFinal: nf.valor } } };
       },
     };
   },
